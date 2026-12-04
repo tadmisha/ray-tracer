@@ -2,13 +2,15 @@
 #include <stdlib.h>
 
 #include "utils.h"
-#include "data_structures/camera.h"
-#include "data_structures/color.h"
-#include "data_structures/image.h"
-#include "data_structures/point.h"
-#include "data_structures/ray.h"
-#include "data_structures/vector.h"
-#include "data_structures/viewport.h"
+
+#include "camera.h"
+#include "sphere.h"
+#include "color.h"
+#include "image.h"
+#include "point.h"
+#include "ray.h"
+#include "vector.h"
+#include "viewport.h"
 
 #define IMAGE_WIDTH 160
 #define IMAGE_HEIGHT 90
@@ -45,7 +47,6 @@ void initialize_viewport(Viewport *viewport, const Camera *camera, const Image *
     viewport->step.vertical = vertical_step;
 }
 
-
 void clean_up(Image *image) {
     free(image->image_buffer_i);
     free(image->image_buffer_f);
@@ -60,10 +61,12 @@ int main() {
     initialize_camera(&camera);
     initialize_viewport(&viewport, &camera, &image);
 
+    Sphere sphere1 = { .center = (Point) {.x = 7, .y = 2, .z = 0}, .radius = 5 };
 
     Vector viewport_pixel_point_dir;
     Point viewport_pixel_point;
     Ray viewport_pixel_point_ray;
+    double viewport_pixel_point_ray_and_obj_intersection_scalar;
     Color_i viewport_ray_color_i;
     
     printf("P3\n%u %u\n255\n", image.dimensions.width, image.dimensions.height);
@@ -76,7 +79,16 @@ int main() {
             viewport_pixel_point = get_point_by_adding_vector(viewport.lefttop_point, viewport_pixel_point_dir);
             viewport_pixel_point_ray = get_ray_between_two_points(camera.location, viewport_pixel_point);
 
-            //& ...
+            viewport_pixel_point_ray_and_obj_intersection_scalar = sphere_and_ray_intersection_scalar(sphere1, viewport_pixel_point_ray);
+            if (viewport_pixel_point_ray_and_obj_intersection_scalar >= 0 && !isnan(viewport_pixel_point_ray_and_obj_intersection_scalar)) {
+                viewport_ray_color_i = color_f_to_i(get_ray_color(viewport_pixel_point_ray, viewport_pixel_point_ray_and_obj_intersection_scalar));
+            }
+            else {
+                viewport_ray_color_i = (Color_i) {.red=0, .green=0, .blue=0};
+            }
+            
+
+            printf("%d %d %d\n", viewport_ray_color_i.red, viewport_ray_color_i.green, viewport_ray_color_i.blue);
         }
     }
 
