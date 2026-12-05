@@ -2,18 +2,10 @@
 #include <stdlib.h>
 
 #include "utils.h"
+#include "data_structures.h"
 
-#include "camera.h"
-#include "sphere.h"
-#include "color.h"
-#include "image.h"
-#include "point.h"
-#include "ray.h"
-#include "vector.h"
-#include "viewport.h"
-
-#define IMAGE_WIDTH 160
-#define IMAGE_HEIGHT 90
+#define IMAGE_WIDTH 1920
+#define IMAGE_HEIGHT 1080
 
 #define CAMERA_LOCATION_X 0.0
 #define CAMERA_LOCATION_Y 0.0
@@ -36,7 +28,7 @@ void initialize_camera(Camera *camera) {
 
 void initialize_viewport(Viewport *viewport, const Camera *camera, const Image *image) {
     viewport->dimensions.height = VIEWPORT_HEIGHT;
-    viewport->dimensions.width = viewport_get_width(viewport->dimensions.height, image->dimensions.width, image->dimensions.height);
+    viewport->dimensions.width = get_viewport_width(viewport->dimensions.height, image->dimensions.width, image->dimensions.height);
     viewport->lefttop_point.x = camera->location.x+FOCAL_LENGTH;
     viewport->lefttop_point.y = camera->location.y+viewport->dimensions.height/2;
     viewport->lefttop_point.z = camera->location.z-viewport->dimensions.width/2;
@@ -67,6 +59,8 @@ int main() {
     Point viewport_pixel_point;
     Ray viewport_pixel_point_ray;
     double viewport_pixel_point_ray_and_obj_intersection_scalar;
+    Point intersection_point_on_obj;
+    Vector normal_vector_to_obj;
     Color_i viewport_ray_color_i;
     
     printf("P3\n%u %u\n255\n", image.dimensions.width, image.dimensions.height);
@@ -79,12 +73,18 @@ int main() {
             viewport_pixel_point = get_point_by_adding_vector(viewport.lefttop_point, viewport_pixel_point_dir);
             viewport_pixel_point_ray = get_ray_between_two_points(camera.location, viewport_pixel_point);
 
-            viewport_pixel_point_ray_and_obj_intersection_scalar = sphere_and_ray_intersection_scalar(sphere1, viewport_pixel_point_ray);
+            viewport_pixel_point_ray_and_obj_intersection_scalar = get_ray_sphere_intersection(sphere1, viewport_pixel_point_ray);
+            
             if (viewport_pixel_point_ray_and_obj_intersection_scalar >= 0 && !isnan(viewport_pixel_point_ray_and_obj_intersection_scalar)) {
-                viewport_ray_color_i = color_f_to_i(get_ray_color(viewport_pixel_point_ray, viewport_pixel_point_ray_and_obj_intersection_scalar));
+                viewport_pixel_point_ray.direction_vector = vector_multiplied_by_number(viewport_pixel_point_ray.direction_vector, viewport_pixel_point_ray_and_obj_intersection_scalar);
+                
+                intersection_point_on_obj = point_from_ray(viewport_pixel_point_ray);
+                normal_vector_to_obj = vector_between_two_points(sphere1.center, intersection_point_on_obj);
+                normal_vector_to_obj = vector_to_unit_vector(normal_vector_to_obj);
+                viewport_ray_color_i = convert_color_f_to_i(get_ray_color(normal_vector_to_obj));
             }
             else {
-                viewport_ray_color_i = (Color_i) {.red=0, .green=0, .blue=0};
+                viewport_ray_color_i = (Color_i) {.red=255, .green=255, .blue=255};
             }
             
 
