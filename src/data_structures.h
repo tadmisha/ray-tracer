@@ -20,6 +20,11 @@ typedef struct Camera {
     struct Point location;
 } Camera;
 
+typedef struct Light_Source {
+    struct Point location;
+} Light_Source;
+
+
 typedef struct Color_f { //? Color as floating point numbers for precision in ray tracing calculations
     double red;
     double green;
@@ -67,12 +72,36 @@ typedef struct Viewport {
 typedef struct Sphere {
     Point center;
     double radius;
-    Color_i color;
+    Color_i color_i;
 } Sphere;
+
+typedef struct Spheres_Dynamic_Arr {
+    struct Sphere *spheres;
+    int capacity; //? Maximum size
+    int curr_size; //? How many currently
+} Spheres_Dynamic_Arr;
+
+typedef struct Objects { //? Stores all objects of different types so it's easier to go through them all when tracing rays
+    struct Spheres_Dynamic_Arr spheres_arr;
+} Objects;
+
+//! Viewport stuff
 
 static inline double get_viewport_width(double height, unsigned int pixel_width, unsigned int pixel_height) { return height*((double) pixel_width/pixel_height); }
 
+//! ---
+
+
+//! Image stuff
+
 static inline uint32_t get_image_pixel_buffer_index(unsigned int x, unsigned int y, const Image *image) { return (uint32_t) image->dimensions.width*y + x; }
+
+//! ---
+
+
+//! Colors stuff
+
+void color_image_i_in_one_color(Image *image, Color_i color);
 
 static inline Color_i convert_color_f_to_i(const Color_f color_f) { //! Placeholder
     Color_i color_i = {.red = color_f.red > 1 ? 255 : (double) color_f.red*255,
@@ -81,11 +110,36 @@ static inline Color_i convert_color_f_to_i(const Color_f color_f) { //! Placehol
     return color_i;
 }
 
+static inline Color_f convert_color_i_to_f(const Color_i color_i) { //! Placeholder
+    Color_f color_f = { .red = color_i.red/255.0,
+                        .green = color_i.green/255.0,
+                        .blue = color_i.blue/255.0};
+    return color_f;
+}
+
+static inline Color_i multiply_color_i_by_number(const Color_i color_i, const double multiplier) {
+    return (Color_i) { .red = color_i.red*multiplier, .green = color_i.green*multiplier, .blue = color_i.blue*multiplier };
+}
+
+static inline Color_f multiply_color_f_by_number(const Color_f color_f, const double multiplier) {
+    return (Color_f) { .red = color_f.red*multiplier, .green = color_f.green*multiplier, .blue = color_f.blue*multiplier };
+}
+
+//! ---
+
+
+//! Points stuff
+
 static inline double get_distance_between_points(const Point point1, const Point point2) {
     return sqrt((point1.x-point2.x)*(point1.x-point2.x)+
                 (point1.y-point2.y)*(point1.y-point2.y)+
                 (point1.z-point2.z)*(point1.z-point2.z));
 }
+
+//! ---
+
+
+//! Vector stuff
 
 static inline double get_vector_length(Vector vector) {
     return sqrt(vector.x*vector.x+vector.y*vector.y+vector.z*vector.z);
@@ -97,9 +151,18 @@ static inline Vector vector_to_unit_vector(Vector vector) {
     return unit_vector;
 }
 
-static inline Vector vector_multiplied_by_number(Vector vector, double multiplier) {
+static inline Vector vector_multiplied_by_number(Vector vector, const double multiplier) {
     return (Vector) { .x = vector.x*multiplier, .y = vector.y*multiplier, .z = vector.z*multiplier };
 }
+
+static inline double cos_between_vectors(const Vector vector1, const Vector vector2) {
+    return (vector1.x*vector2.x+vector1.y*vector2.y+vector1.z*vector2.z)/sqrt((vector1.x*vector1.x + vector1.y*vector1.y + vector1.z*vector1.z)*(vector2.x*vector2.x + vector2.y*vector2.y + vector2.z*vector2.z));
+}
+
+//! ---
+
+
+//! Ray stuff
 
 static inline Ray ray_multiplied_by_number(Ray ray, double k) {
     Ray new_ray = {.origin_point = ray.origin_point, .direction_vector = vector_multiplied_by_number(ray.direction_vector, k) };
@@ -135,5 +198,13 @@ static inline double get_ray_sphere_intersection(const Sphere sphere, const Ray 
     return t1>=0 ? t1 : t2;
 }
 
+//! ---
+
+
+//! Sphere stuff
+
+void add_sphere(Sphere sphere, Objects *objects);
+
+//! ---
 
 #endif
