@@ -10,14 +10,14 @@ Color_f get_ray_color(const Vector normal_vector) { //! Placeholder
 }
 
 void print_image(const Image *image) {
-    int w = image->dimensions.width;
-    int h = image->dimensions.height;
+    unsigned int w = image->dimensions.width;
+    unsigned int h = image->dimensions.height;
     
     printf("P3\n%u %u\n255\n", w, h);
 
     Color_i color;
-    for (int y=0; y<h; y++) {
-        for (int x=0; x<w; x++) {
+    for (unsigned int y=0; y<h; y++) {
+        for (unsigned int x=0; x<w; x++) {
             color = image->image_buffer_i[get_image_pixel_buffer_index(x, y, image)];
             printf("%d %d %d\n", color.red, color.green, color.blue);
         }

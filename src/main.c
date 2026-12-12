@@ -4,16 +4,17 @@
 
 #include "utils.h"
 #include "data_structures.h"
+#include "scene.h"
 
-#define IMAGE_WIDTH 1920*3
-#define IMAGE_HEIGHT 1080*3
+#define IMAGE_WIDTH 1920
+#define IMAGE_HEIGHT 1080
 
-#define CAMERA_LOCATION_X -9.5
-#define CAMERA_LOCATION_Y -1.0
+#define CAMERA_LOCATION_X -12
+#define CAMERA_LOCATION_Y 1.0
 #define CAMERA_LOCATION_Z 0.0
 
-#define LIGHT_LOCATION_X -8.0
-#define LIGHT_LOCATION_Y 9.0
+#define LIGHT_LOCATION_X -9.0
+#define LIGHT_LOCATION_Y 19.0
 #define LIGHT_LOCATION_Z 6.0
 
 #define VIEWPORT_HEIGHT 5.0
@@ -24,7 +25,7 @@ void initialize_image(Image *image) {
     image->dimensions.width = IMAGE_WIDTH;
     image->dimensions.height = IMAGE_HEIGHT;
     image->image_buffer_i = malloc(image->dimensions.width*image->dimensions.height*sizeof(Color_i));
-    image->image_buffer_f = malloc(image->dimensions.width*image->dimensions.height*sizeof(Color_f));
+    //image->image_buffer_f = malloc(image->dimensions.width*image->dimensions.height*sizeof(Color_f));
 
     color_image_i_in_one_color(image, (Color_i) {.red = 255, .blue = 255, .green = 255});
 }
@@ -60,7 +61,7 @@ void initialize_objects(Objects *objects) {
 static inline void find_closest_sphere_intersection(const Objects *objects, const Ray ray, int *smallest_intersection_ray_sphere_idx_ptr, double *smallest_intersection_ray_scalar_ptr, int exception_idx) {
     Sphere sphere;
     int smallest_intersection_ray_sphere_idx = -1; //? Scalar of the ray with which it hits the object (if it does)
-    double smallest_intersection_ray_scalar = pow(2, sizeof(double)*8-1); //? Scalar of the ray with which it hits the object (if it does)
+    double smallest_intersection_ray_scalar = INFINITY; //? Scalar of the ray with which it hits the object (if it does)
 
     for (int i=0; i<objects->spheres_arr.curr_size; i++) { //! Right now the sphere that is the last
         if (i==exception_idx) {
@@ -71,7 +72,7 @@ static inline void find_closest_sphere_intersection(const Objects *objects, cons
             
         double intersection_ray_scalar = get_ray_sphere_intersection(sphere, ray);
         
-        if (intersection_ray_scalar >= 0 && smallest_intersection_ray_scalar>intersection_ray_scalar) { //? If there is no intersection, function returns NaN. NaN is a negative number, so it also is filtered by >= 0, no need to filter it out separately; smallest_intersection_ray_scalar is the one which is closest to the camera. If for sphere A it is closer at a certain pixel than sphere B, then sphere B is behind it; so we take the one camera sees
+        if (intersection_ray_scalar >= 0 && smallest_intersection_ray_scalar>intersection_ray_scalar) { //? If there is no intersection, function returns NaN. comparing any number to NaN is false, so it also is filtered by >= 0, no need to filter it out separately; smallest_intersection_ray_scalar is the one which is closest to the camera. If for sphere A it is closer at a certain pixel than sphere B, then sphere B is behind it; so we take the one camera sees.
             smallest_intersection_ray_scalar = intersection_ray_scalar;
             smallest_intersection_ray_sphere_idx = i;
         }
@@ -88,25 +89,29 @@ static inline Color_f shade_ray(const int closest_camera_pixel_ray_intersection_
     Point intersection_point_on_obj = get_ray_endpoint(scaled_camera_pixel_ray);
     Ray ray_from_intersection_point_to_light_source = get_ray_between_two_points(intersection_point_on_obj, light_source.location);
     
-    int smallest_intersection_from_hit_point_idx;
-    double smallest_intersection_from_hit_point_scalar;
+    int smallest_intersection_from_hit_point_to_light_source_idx;
+    double smallest_intersection_from_hit_point_to_light_source_scalar;
 
-    find_closest_sphere_intersection(objects, ray_from_intersection_point_to_light_source, &smallest_intersection_from_hit_point_idx, &smallest_intersection_from_hit_point_scalar, closest_camera_pixel_ray_intersection_sphere_idx);
-    if (smallest_intersection_from_hit_point_idx!=-1) { return (Color_f) {.red=0.0, .green=0.0, .blue=0.0};}
+    find_closest_sphere_intersection(objects, ray_from_intersection_point_to_light_source, &smallest_intersection_from_hit_point_to_light_source_idx, &smallest_intersection_from_hit_point_to_light_source_scalar, closest_camera_pixel_ray_intersection_sphere_idx);
+    if (smallest_intersection_from_hit_point_to_light_source_idx!=-1) { //? If ray intersects other objects on the way to the light source
+        if (smallest_intersection_from_hit_point_to_light_source_scalar < 1) { //? If the scalar is higher than 1, it means the intersection is beyond the light source, so it shouldn't cast a shadow
+            return multiply_color_f_by_number(sphere.color_f, 0.1);
+        }
+    }
     
     Vector normal_vector_to_intersection_point = vector_to_unit_vector(get_vector_between_two_points(sphere.center, intersection_point_on_obj));
     double brightness = cos_between_vectors(ray_from_intersection_point_to_light_source.direction_vector, normal_vector_to_intersection_point);
 
     if (brightness<0) { return (Color_f) {.red=0.0, .green=0.0, .blue=0.0}; }
 
-    Color_f pixel_color = convert_color_i_to_f(multiply_color_i_by_number(sphere.color_i, brightness));
+    Color_f pixel_color = multiply_color_f_by_number(sphere.color_f, brightness);
 
     return pixel_color;
 }
 
 void clean_up(Image *image, Objects *objects) {
     free(image->image_buffer_i);
-    free(image->image_buffer_f);
+    //free(image->image_buffer_f);
 
     free(objects->spheres_arr.spheres);
 }
@@ -124,12 +129,7 @@ int main() {
     initialize_viewport(&viewport, &camera, &image); //! As of 10 December, viewport is perpendicular to OX
     initialize_objects(&objects);
 
-    add_sphere((Sphere) { .center = (Point) {.x = 12, .y = 3, .z = 0}, .radius = 5, .color_i = {255, 0, 0}}, &objects);
-    add_sphere((Sphere) { .center = (Point) {.x = 5, .y = 1, .z = -7}, .radius = 2, .color_i = {0, 255, 0} }, &objects);
-    add_sphere((Sphere) { .center = (Point) {.x = 6, .y = -2, .z = 3}, .radius = 1, .color_i = {0, 0, 255} }, &objects);
-    add_sphere((Sphere) { .center = (Point) {.x = 4.5, .y = 3, .z = 4.5}, .radius = 2.5, .color_i = {64, 64, 255} }, &objects);
-    add_sphere((Sphere) { .center = (Point) {.x = 31, .y = -10, .z = -7}, .radius = 9, .color_i = {255, 0, 255} }, &objects);
-    add_sphere((Sphere) { .center = (Point) {.x = 7, .y = -4, .z = 6}, .radius = 4, .color_i = {255, 255, 0} }, &objects);
+    initialize_scene(&objects);
 
     Vector viewport_pixel_point_dir; //? Vector from the topleft corner of the viewport to a pixel (a point trough which a ray from the camera will go)
     Point viewport_pixel_point; //? A pixel coords (a point trough which a ray from the camera will go)

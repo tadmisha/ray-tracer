@@ -72,7 +72,7 @@ typedef struct Viewport {
 typedef struct Sphere {
     Point center;
     double radius;
-    Color_i color_i;
+    Color_f color_f;
 } Sphere;
 
 typedef struct Spheres_Dynamic_Arr {
